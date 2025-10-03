@@ -1,0 +1,939 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
+import { Badge } from '@/components/ui/badge'
+import { Share2, Crown, Target, Users, MessageCircle, Briefcase, CheckCircle, Lock, Star, ArrowRight, Lightbulb, TrendingUp, Heart } from 'lucide-react'
+
+// Declaração global para PayPal
+declare global {
+  interface Window {
+    paypal?: any;
+  }
+}
+
+// Tipos de perfis de liderança
+type LeadershipProfile = 'visionario' | 'comunicador' | 'estratega' | 'motivador' | 'gestor'
+
+// Interface para perguntas
+interface Question {
+  id: number
+  text: string
+  options: {
+    text: string
+    scores: Record<LeadershipProfile, number>
+  }[]
+}
+
+// Interface para perfis
+interface Profile {
+  name: string
+  icon: React.ReactNode
+  description: string
+  strengths: string[]
+  improvements: string[]
+  communicationStyle: string
+  practicalTips: string[]
+  color: string
+}
+
+// Perguntas do quiz
+const questions: Question[] = [
+  {
+    id: 1,
+    text: "Quando enfrentas um problema complexo na tua equipa, qual é a tua primeira reação?",
+    options: [
+      { text: "Analiso todos os dados disponíveis antes de decidir", scores: { estratega: 3, visionario: 1, comunicador: 1, motivador: 1, gestor: 2 } },
+      { text: "Reúno a equipa para discutir soluções em conjunto", scores: { comunicador: 3, motivador: 2, estratega: 1, visionario: 1, gestor: 1 } },
+      { text: "Procuro uma solução inovadora que ninguém pensou", scores: { visionario: 3, estratega: 1, comunicador: 1, motivador: 1, gestor: 1 } },
+      { text: "Foco em motivar a equipa a superar o desafio", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 2,
+    text: "Como preferes comunicar uma mudança importante à tua equipa?",
+    options: [
+      { text: "Numa reunião presencial, explicando o porquê", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Através de um plano detalhado por escrito", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Partilhando a visão do futuro que isso trará", scores: { visionario: 3, comunicador: 1, motivador: 2, estratega: 1, gestor: 1 } },
+      { text: "Focando nos benefícios para cada pessoa", scores: { motivador: 3, comunicador: 2, gestor: 1, visionario: 1, estratega: 1 } }
+    ]
+  },
+  {
+    id: 3,
+    text: "Qual é o teu maior ponto forte como líder?",
+    options: [
+      { text: "Capacidade de inspirar e motivar outros", scores: { motivador: 3, visionario: 2, comunicador: 1, estratega: 1, gestor: 1 } },
+      { text: "Visão estratégica e planeamento", scores: { estratega: 3, visionario: 2, gestor: 1, comunicador: 1, motivador: 1 } },
+      { text: "Comunicação clara e eficaz", scores: { comunicador: 3, motivador: 1, gestor: 2, visionario: 1, estratega: 1 } },
+      { text: "Capacidade de inovar e pensar fora da caixa", scores: { visionario: 3, estratega: 1, comunicador: 1, motivador: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 4,
+    text: "Como lidas com conflitos na equipa?",
+    options: [
+      { text: "Mediar e encontrar um compromisso", scores: { comunicador: 3, gestor: 2, motivador: 1, visionario: 1, estratega: 1 } },
+      { text: "Analisar as causas e criar um plano de resolução", scores: { estratega: 3, gestor: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Focar no objetivo comum para unir a equipa", scores: { visionario: 3, motivador: 2, comunicador: 1, estratega: 1, gestor: 1 } },
+      { text: "Motivar cada pessoa a ver o lado positivo", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 5,
+    text: "Qual é a tua abordagem para definir objetivos?",
+    options: [
+      { text: "Objetivos ambiciosos que inspirem a equipa", scores: { visionario: 3, motivador: 2, estratega: 1, comunicador: 1, gestor: 1 } },
+      { text: "Objetivos SMART, específicos e mensuráveis", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Objetivos que desafiem e motivem cada pessoa", scores: { motivador: 3, visionario: 1, comunicador: 2, estratega: 1, gestor: 1 } },
+      { text: "Objetivos baseados em análise de dados", scores: { estratega: 3, gestor: 2, visionario: 1, comunicador: 1, motivador: 1 } }
+    ]
+  },
+  {
+    id: 6,
+    text: "Como preferes tomar decisões importantes?",
+    options: [
+      { text: "Baseado na minha intuição e experiência", scores: { visionario: 2, motivador: 1, comunicador: 1, estratega: 1, gestor: 1 } },
+      { text: "Após consultar toda a equipa", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Com base em análise detalhada", scores: { estratega: 3, gestor: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Considerando o impacto em cada pessoa", scores: { motivador: 3, comunicador: 2, gestor: 1, visionario: 1, estratega: 1 } }
+    ]
+  },
+  {
+    id: 7,
+    text: "O que mais te motiva como líder?",
+    options: [
+      { text: "Ver a equipa crescer e desenvolver-se", scores: { motivador: 3, comunicador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Alcançar resultados excepcionais", scores: { gestor: 3, estratega: 2, visionario: 1, comunicador: 1, motivador: 1 } },
+      { text: "Criar algo novo e inovador", scores: { visionario: 3, estratega: 1, motivador: 1, comunicador: 1, gestor: 1 } },
+      { text: "Construir relacionamentos fortes", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } }
+    ]
+  },
+  {
+    id: 8,
+    text: "Como abordas a delegação de tarefas?",
+    options: [
+      { text: "Delego com instruções claras e prazos", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Explico o contexto e deixo liberdade criativa", scores: { visionario: 3, comunicador: 2, motivador: 1, estratega: 1, gestor: 1 } },
+      { text: "Adapto a abordagem a cada pessoa", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Foco em como a tarefa contribui para o objetivo", scores: { motivador: 3, visionario: 2, comunicador: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 9,
+    text: "Qual é a tua reação quando um projeto não corre como esperado?",
+    options: [
+      { text: "Analiso o que correu mal e ajusto a estratégia", scores: { estratega: 3, gestor: 2, visionario: 1, comunicador: 1, motivador: 1 } },
+      { text: "Foco em manter a moral da equipa alta", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } },
+      { text: "Comunico transparentemente com todos", scores: { comunicador: 3, gestor: 2, motivador: 1, visionario: 1, estratega: 1 } },
+      { text: "Procuro uma oportunidade de inovação", scores: { visionario: 3, estratega: 1, motivador: 1, comunicador: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 10,
+    text: "Como preferes dar feedback à tua equipa?",
+    options: [
+      { text: "De forma direta mas construtiva", scores: { comunicador: 3, gestor: 2, motivador: 1, visionario: 1, estratega: 1 } },
+      { text: "Focando no desenvolvimento pessoal", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } },
+      { text: "Com dados e exemplos concretos", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Ligando às metas de longo prazo", scores: { visionario: 3, estratega: 2, motivador: 1, comunicador: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 11,
+    text: "Qual é o teu estilo de reuniões?",
+    options: [
+      { text: "Estruturadas com agenda clara", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Abertas ao diálogo e participação", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Focadas em brainstorming e ideias", scores: { visionario: 3, comunicador: 1, motivador: 1, estratega: 1, gestor: 1 } },
+      { text: "Energéticas e motivacionais", scores: { motivador: 3, visionario: 2, comunicador: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 12,
+    text: "Como lidas com a pressão e stress?",
+    options: [
+      { text: "Mantenho a calma e foco nas soluções", scores: { estratega: 3, gestor: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Comunico abertamente com a equipa", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Vejo como oportunidade de crescimento", scores: { visionario: 3, motivador: 2, estratega: 1, comunicador: 1, gestor: 1 } },
+      { text: "Foco em apoiar e tranquilizar a equipa", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 13,
+    text: "Qual é a tua abordagem para desenvolver talentos?",
+    options: [
+      { text: "Programas estruturados de desenvolvimento", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Mentoria personalizada para cada pessoa", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Desafios que expandam a zona de conforto", scores: { visionario: 3, motivador: 2, estratega: 1, comunicador: 1, gestor: 1 } },
+      { text: "Reconhecimento e celebração de conquistas", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 14,
+    text: "Como defines sucesso para a tua equipa?",
+    options: [
+      { text: "Atingir ou superar todas as metas", scores: { gestor: 3, estratega: 2, visionario: 1, comunicador: 1, motivador: 1 } },
+      { text: "Crescimento e satisfação de cada membro", scores: { motivador: 3, comunicador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Inovação e impacto transformador", scores: { visionario: 3, estratega: 1, motivador: 1, comunicador: 1, gestor: 1 } },
+      { text: "Colaboração eficaz e harmonia", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } }
+    ]
+  },
+  {
+    id: 15,
+    text: "Qual é a tua reação a mudanças inesperadas?",
+    options: [
+      { text: "Adapto rapidamente e encontro oportunidades", scores: { visionario: 3, estratega: 2, motivador: 1, comunicador: 1, gestor: 1 } },
+      { text: "Planejo cuidadosamente a transição", scores: { estratega: 3, gestor: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Comunico transparentemente com todos", scores: { comunicador: 3, gestor: 2, motivador: 1, visionario: 1, estratega: 1 } },
+      { text: "Foco em manter a equipa motivada", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 16,
+    text: "Como preferes celebrar conquistas da equipa?",
+    options: [
+      { text: "Reconhecimento público e recompensas", scores: { motivador: 3, comunicador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Análise do que funcionou para replicar", scores: { estratega: 3, gestor: 2, visionario: 1, comunicador: 1, motivador: 1 } },
+      { text: "Celebração que una toda a equipa", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Ligação ao impacto maior que criámos", scores: { visionario: 3, motivador: 2, estratega: 1, comunicador: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 17,
+    text: "Qual é a tua abordagem para resolver problemas?",
+    options: [
+      { text: "Metodologia estruturada passo a passo", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Brainstorming colaborativo com a equipa", scores: { comunicador: 3, visionario: 2, motivador: 1, estratega: 1, gestor: 1 } },
+      { text: "Pensamento criativo e soluções inovadoras", scores: { visionario: 3, estratega: 1, comunicador: 1, motivador: 1, gestor: 1 } },
+      { text: "Foco no impacto nas pessoas envolvidas", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 18,
+    text: "Como comunicas a visão da empresa?",
+    options: [
+      { text: "Através de histórias inspiradoras", scores: { visionario: 3, comunicador: 2, motivador: 1, estratega: 1, gestor: 1 } },
+      { text: "Com dados e resultados concretos", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Adaptando a mensagem a cada audiência", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Focando no propósito e impacto", scores: { motivador: 3, visionario: 2, comunicador: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 19,
+    text: "Qual é a tua maior preocupação como líder?",
+    options: [
+      { text: "Não atingir os resultados esperados", scores: { gestor: 3, estratega: 2, visionario: 1, comunicador: 1, motivador: 1 } },
+      { text: "Perder a confiança da equipa", scores: { comunicador: 3, motivador: 2, gestor: 1, visionario: 1, estratega: 1 } },
+      { text: "Ficar para trás na inovação", scores: { visionario: 3, estratega: 2, motivador: 1, comunicador: 1, gestor: 1 } },
+      { text: "Não conseguir desenvolver as pessoas", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  },
+  {
+    id: 20,
+    text: "Como queres ser lembrado como líder?",
+    options: [
+      { text: "Como alguém que transformou a organização", scores: { visionario: 3, estratega: 2, motivador: 1, comunicador: 1, gestor: 1 } },
+      { text: "Como alguém que desenvolveu grandes talentos", scores: { motivador: 3, comunicador: 2, visionario: 1, estratega: 1, gestor: 1 } },
+      { text: "Como alguém que sempre entregou resultados", scores: { gestor: 3, estratega: 2, comunicador: 1, visionario: 1, motivador: 1 } },
+      { text: "Como alguém que uniu e inspirou pessoas", scores: { comunicador: 3, motivador: 2, visionario: 1, estratega: 1, gestor: 1 } }
+    ]
+  }
+]
+
+// Perfis de liderança
+const profiles: Record<LeadershipProfile, Profile> = {
+  visionario: {
+    name: "O Visionário",
+    icon: <Crown className="w-8 h-8" />,
+    description: "És um líder que vê além do horizonte. A tua capacidade de imaginar o futuro e inspirar outros a seguir essa visão é o teu maior talento.",
+    strengths: [
+      "Capacidade de inovação e pensamento estratégico",
+      "Inspiração e motivação através de uma visão clara",
+      "Adaptabilidade a mudanças e novas oportunidades",
+      "Coragem para tomar riscos calculados"
+    ],
+    improvements: [
+      "Desenvolver competências de gestão do dia-a-dia",
+      "Melhorar a comunicação de detalhes práticos",
+      "Dar mais atenção aos processos operacionais",
+      "Equilibrar visão com execução"
+    ],
+    communicationStyle: "Inspiracional e orientado para o futuro. Comunicas através de histórias e metáforas que ajudam outros a visualizar possibilidades.",
+    practicalTips: [
+      "Dedica 20% do teu tempo a tarefas operacionais",
+      "Cria marcos intermédios para a tua visão",
+      "Desenvolve competências de gestão de projetos",
+      "Pratica comunicação de detalhes técnicos"
+    ],
+    color: "from-purple-500 to-pink-500"
+  },
+  comunicador: {
+    name: "O Comunicador",
+    icon: <MessageCircle className="w-8 h-8" />,
+    description: "A tua força está na capacidade de conectar pessoas e ideias. És o elo que une equipas e transforma conflitos em colaboração.",
+    strengths: [
+      "Excelente capacidade de comunicação interpessoal",
+      "Habilidade para mediar conflitos e construir consensos",
+      "Empatia e inteligência emocional elevadas",
+      "Capacidade de adaptar mensagens a diferentes audiências"
+    ],
+    improvements: [
+      "Desenvolver competências técnicas específicas",
+      "Melhorar capacidades de análise quantitativa",
+      "Ser mais assertivo em decisões difíceis",
+      "Equilibrar empatia com objetividade"
+    ],
+    communicationStyle: "Empático e inclusivo. Ouves ativamente e adaptas a tua comunicação ao estilo de cada pessoa.",
+    practicalTips: [
+      "Usa dados para apoiar as tuas mensagens",
+      "Pratica tomada de decisões rápidas",
+      "Desenvolve competências de apresentação",
+      "Cria estruturas para feedback regular"
+    ],
+    color: "from-blue-500 to-cyan-500"
+  },
+  estratega: {
+    name: "O Estratega",
+    icon: <Target className="w-8 h-8" />,
+    description: "És o mestre do planeamento e análise. A tua capacidade de ver padrões e criar estratégias sólidas é fundamental para o sucesso.",
+    strengths: [
+      "Excelente capacidade de análise e planeamento",
+      "Pensamento lógico e estruturado",
+      "Habilidade para identificar riscos e oportunidades",
+      "Competência em gestão de recursos e otimização"
+    ],
+    improvements: [
+      "Desenvolver competências de comunicação emocional",
+      "Ser mais flexível com mudanças inesperadas",
+      "Melhorar capacidades de inspiração e motivação",
+      "Equilibrar análise com intuição"
+    ],
+    communicationStyle: "Factual e estruturado. Comunicas através de dados, análises e planos bem fundamentados.",
+    practicalTips: [
+      "Inclui elementos emocionais nas apresentações",
+      "Pratica storytelling para explicar estratégias",
+      "Desenvolve competências de improvisação",
+      "Cria momentos de celebração e reconhecimento"
+    ],
+    color: "from-green-500 to-emerald-500"
+  },
+  motivador: {
+    name: "O Motivador",
+    icon: <Users className="w-8 h-8" />,
+    description: "O teu superpoder é despertar o melhor nas pessoas. Tens a capacidade única de transformar equipas e desenvolver talentos.",
+    strengths: [
+      "Capacidade excecional de motivar e inspirar pessoas",
+      "Habilidade para desenvolver talentos individuais",
+      "Inteligência emocional e empatia elevadas",
+      "Competência em construir equipas coesas"
+    ],
+    improvements: [
+      "Desenvolver competências de análise estratégica",
+      "Melhorar capacidades de gestão operacional",
+      "Ser mais objetivo em avaliações de performance",
+      "Equilibrar apoio com accountability"
+    ],
+    communicationStyle: "Energético e pessoal. Comunicas com paixão e focas no potencial de cada pessoa.",
+    practicalTips: [
+      "Usa métricas para medir o desenvolvimento",
+      "Cria sistemas de accountability claros",
+      "Desenvolve competências de análise de dados",
+      "Pratica conversas difíceis sobre performance"
+    ],
+    color: "from-orange-500 to-red-500"
+  },
+  gestor: {
+    name: "O Gestor Prático",
+    icon: <Briefcase className="w-8 h-8" />,
+    description: "És o pilar da execução eficaz. A tua capacidade de transformar ideias em resultados concretos é essencial para qualquer organização.",
+    strengths: [
+      "Excelente capacidade de execução e entrega",
+      "Habilidade para gerir recursos e processos",
+      "Competência em organização e planeamento detalhado",
+      "Foco em resultados e eficiência operacional"
+    ],
+    improvements: [
+      "Desenvolver capacidades de visão estratégica",
+      "Melhorar competências de inspiração e motivação",
+      "Ser mais flexível com mudanças e inovação",
+      "Equilibrar eficiência com criatividade"
+    ],
+    communicationStyle: "Claro e direto. Comunicas com foco em ações concretas e resultados mensuráveis.",
+    practicalTips: [
+      "Dedica tempo a pensar estrategicamente",
+      "Desenvolve competências de storytelling",
+      "Pratica técnicas de brainstorming criativo",
+      "Cria espaços para inovação na tua equipa"
+    ],
+    color: "from-slate-600 to-gray-700"
+  }
+}
+
+export default function LeadershipQuiz() {
+  const [showQuiz, setShowQuiz] = useState(false)
+  const [currentQuestion, setCurrentQuestion] = useState(0)
+  const [answers, setAnswers] = useState<Record<number, number>>({})
+  const [showResult, setShowResult] = useState(false)
+  const [isPaid, setIsPaid] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [showPaywall, setShowPaywall] = useState(false)
+  const [paypalLoaded, setPaypalLoaded] = useState(false)
+
+  const progress = ((currentQuestion + 1) / questions.length) * 100
+  const isQuizComplete = Object.keys(answers).length === questions.length
+
+  // Carregar PayPal SDK
+  useEffect(() => {
+    if (showPaywall && !paypalLoaded) {
+      const script = document.createElement('script')
+      script.src = 'https://www.paypal.com/sdk/js?ATzELF12KcsJTMdkPVIY8mMEOzgv7Aw1Q_MLSu7i68GHLCjAunBmU1VxII1N5kd0XI3hlzgDtgrrlur9&currency=EUR&intent=capture'
+      script.async = true
+      script.onload = () => {
+        setPaypalLoaded(true)
+        renderPayPalButton()
+      }
+      document.body.appendChild(script)
+    }
+  }, [showPaywall, paypalLoaded])
+
+  // Renderizar botão PayPal
+  const renderPayPalButton = () => {
+    if (window.paypal && document.getElementById('paypal-button-container')) {
+      window.paypal.Buttons({
+        createOrder: (data: any, actions: any) => {
+          return actions.order.create({
+            purchase_units: [{
+              amount: {
+                value: '1.00',
+                currency_code: 'EUR'
+              },
+              description: 'Quiz de Liderança - Relatório Personalizado'
+            }]
+          })
+        },
+        onApprove: async (data: any, actions: any) => {
+          setIsLoading(true)
+          try {
+            const order = await actions.order.capture()
+            console.log('Pagamento aprovado:', order)
+            
+            // Simular processamento
+            setTimeout(() => {
+              setIsPaid(true)
+              setShowPaywall(false)
+              setIsLoading(false)
+            }, 1500)
+          } catch (error) {
+            console.error('Erro no pagamento:', error)
+            setIsLoading(false)
+            alert('Erro no processamento do pagamento. Tenta novamente.')
+          }
+        },
+        onError: (err: any) => {
+          console.error('Erro PayPal:', err)
+          alert('Erro no sistema de pagamento. Tenta novamente.')
+        },
+        onCancel: (data: any) => {
+          console.log('Pagamento cancelado:', data)
+        },
+        style: {
+          layout: 'vertical',
+          color: 'gold',
+          shape: 'rect',
+          label: 'paypal',
+          height: 50
+        }
+      }).render('#paypal-button-container')
+    }
+  }
+
+  // Calcular perfil baseado nas respostas
+  const calculateProfile = (): LeadershipProfile => {
+    const scores: Record<LeadershipProfile, number> = {
+      visionario: 0,
+      comunicador: 0,
+      estratega: 0,
+      motivador: 0,
+      gestor: 0
+    }
+
+    Object.entries(answers).forEach(([questionId, optionIndex]) => {
+      const question = questions.find(q => q.id === parseInt(questionId))
+      if (question && question.options[optionIndex]) {
+        const optionScores = question.options[optionIndex].scores
+        Object.entries(optionScores).forEach(([profile, score]) => {
+          scores[profile as LeadershipProfile] += score
+        })
+      }
+    })
+
+    return Object.entries(scores).reduce((a, b) => scores[a[0] as LeadershipProfile] > scores[b[0] as LeadershipProfile] ? a : b)[0] as LeadershipProfile
+  }
+
+  const handleAnswer = (optionIndex: number) => {
+    setAnswers(prev => ({
+      ...prev,
+      [questions[currentQuestion].id]: optionIndex
+    }))
+
+    if (currentQuestion < questions.length - 1) {
+      setTimeout(() => {
+        setCurrentQuestion(prev => prev + 1)
+      }, 300)
+    } else {
+      setTimeout(() => {
+        setShowResult(true)
+        setShowPaywall(true)
+      }, 300)
+    }
+  }
+
+  const shareResult = () => {
+    const profile = profiles[calculateProfile()]
+    const text = `Acabei de descobrir que sou "${profile.name}" no quiz de liderança! 🚀 Descobre o teu perfil também!`
+    
+    if (navigator.share) {
+      navigator.share({
+        title: 'Que tipo de líder és?',
+        text: text,
+        url: window.location.href
+      })
+    } else {
+      navigator.clipboard.writeText(`${text} ${window.location.href}`)
+      alert('Link copiado para a área de transferência!')
+    }
+  }
+
+  const getMotivationalMessage = () => {
+    const progress = currentQuestion + 1
+    if (progress === 5) return "Excelente! Já respondeste a 25% das perguntas! 🎯"
+    if (progress === 10) return "Fantástico! Estás a meio caminho! 🚀"
+    if (progress === 15) return "Quase lá! Só mais 5 perguntas! 💪"
+    if (progress === 20) return "Última pergunta! O teu perfil está quase pronto! ✨"
+    return null
+  }
+
+  const motivationalMessage = getMotivationalMessage()
+
+  // Landing Page
+  if (!showQuiz) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+        {/* Hero Section */}
+        <section className="px-4 py-16 md:py-24">
+          <div className="max-w-4xl mx-auto text-center">
+            <h1 className="text-5xl md:text-7xl font-bold text-gray-900 mb-6 leading-tight">
+              Que tipo de <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">líder</span> és?
+            </h1>
+            <p className="text-xl md:text-2xl text-gray-600 mb-8 max-w-3xl mx-auto leading-relaxed">
+              Descobre o teu perfil único de liderança e desbloqueia o teu potencial máximo em apenas 5 minutos
+            </p>
+            <Button 
+              onClick={() => setShowQuiz(true)}
+              className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-bold py-4 px-8 text-lg rounded-full shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-300"
+            >
+              Faz o Quiz Agora
+              <ArrowRight className="ml-2 w-5 h-5" />
+            </Button>
+          </div>
+        </section>
+
+        {/* Why Take This Quiz Section */}
+        <section className="px-4 py-16 bg-white">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 text-center mb-12">
+              Porquê fazer este quiz?
+            </h2>
+            <div className="grid md:grid-cols-3 gap-8">
+              <Card className="text-center p-6 hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Lightbulb className="w-8 h-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3">Autoconhecimento</h3>
+                <p className="text-gray-600">
+                  Conhecer o teu estilo de liderança é o primeiro passo para te tornares um líder mais eficaz e inspirador.
+                </p>
+              </Card>
+              <Card className="text-center p-6 hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <TrendingUp className="w-8 h-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3">Crescimento</h3>
+                <p className="text-gray-600">
+                  Identifica as tuas áreas de melhoria e recebe dicas práticas para desenvolveres as tuas competências de liderança.
+                </p>
+              </Card>
+              <Card className="text-center p-6 hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <MessageCircle className="w-8 h-8 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-3">Comunicação</h3>
+                <p className="text-gray-600">
+                  Descobre o teu estilo de comunicação dominante e aprende a adaptar-te a diferentes situações e pessoas.
+                </p>
+              </Card>
+            </div>
+          </div>
+        </section>
+
+        {/* What You'll Discover Section */}
+        <section className="px-4 py-16 bg-gradient-to-r from-blue-50 to-purple-50">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 text-center mb-12">
+              O que vais descobrir
+            </h2>
+            <div className="grid md:grid-cols-3 gap-8">
+              <div className="text-center">
+                <div className="w-20 h-20 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <Star className="w-10 h-10 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-4">Os teus pontos fortes como líder</h3>
+                <p className="text-gray-600">
+                  Identifica as tuas competências naturais e aprende a potenciá-las para inspirar e motivar a tua equipa.
+                </p>
+              </div>
+              <div className="text-center">
+                <div className="w-20 h-20 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <Target className="w-10 h-10 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-4">As áreas onde podes melhorar</h3>
+                <p className="text-gray-600">
+                  Recebe insights personalizados sobre as competências que podes desenvolver para te tornares um líder ainda melhor.
+                </p>
+              </div>
+              <div className="text-center">
+                <div className="w-20 h-20 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <MessageCircle className="w-10 h-10 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-4">O teu estilo de comunicação dominante</h3>
+                <p className="text-gray-600">
+                  Compreende como comunicas naturalmente e aprende a adaptar o teu estilo a diferentes situações e pessoas.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Testimonials Section */}
+        <section className="px-4 py-16 bg-white">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 text-center mb-12">
+              O que dizem sobre o quiz
+            </h2>
+            <div className="grid md:grid-cols-3 gap-8">
+              <Card className="p-6">
+                <div className="flex items-center mb-4">
+                  <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center text-white font-bold">
+                    M
+                  </div>
+                  <div className="ml-4">
+                    <h4 className="font-bold text-gray-900">Maria Silva</h4>
+                    <p className="text-sm text-gray-600">Gestora de Equipas</p>
+                  </div>
+                </div>
+                <div className="flex mb-3">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 text-yellow-400 fill-current" />
+                  ))}
+                </div>
+                <p className="text-gray-600">
+                  "Este quiz abriu-me os olhos para o meu estilo de liderança. As dicas práticas ajudaram-me imenso a melhorar a comunicação com a minha equipa!"
+                </p>
+              </Card>
+              <Card className="p-6">
+                <div className="flex items-center mb-4">
+                  <div className="w-12 h-12 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full flex items-center justify-center text-white font-bold">
+                    J
+                  </div>
+                  <div className="ml-4">
+                    <h4 className="font-bold text-gray-900">João Santos</h4>
+                    <p className="text-sm text-gray-600">Diretor Comercial</p>
+                  </div>
+                </div>
+                <div className="flex mb-3">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 text-yellow-400 fill-current" />
+                  ))}
+                </div>
+                <p className="text-gray-600">
+                  "Fantástico! Descobri que sou um 'Visionário' e isso explicou muito sobre a forma como lidero. Os insights foram muito precisos."
+                </p>
+              </Card>
+              <Card className="p-6">
+                <div className="flex items-center mb-4">
+                  <div className="w-12 h-12 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center text-white font-bold">
+                    A
+                  </div>
+                  <div className="ml-4">
+                    <h4 className="font-bold text-gray-900">Ana Costa</h4>
+                    <p className="text-sm text-gray-600">CEO Startup</p>
+                  </div>
+                </div>
+                <div className="flex mb-3">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 text-yellow-400 fill-current" />
+                  ))}
+                </div>
+                <p className="text-gray-600">
+                  "Rápido, preciso e muito útil! Em 5 minutos obtive insights que me ajudaram a ser uma líder mais eficaz. Recomendo vivamente!"
+                </p>
+              </Card>
+            </div>
+          </div>
+        </section>
+
+        {/* Final CTA Section */}
+        <section className="px-4 py-16 bg-gradient-to-r from-blue-600 to-purple-600">
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
+              Pronto para descobrir o teu perfil de liderança?
+            </h2>
+            <p className="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
+              Junta-te a milhares de líderes que já descobriram o seu potencial único. O teu futuro como líder começa agora.
+            </p>
+            <Button 
+              onClick={() => setShowQuiz(true)}
+              className="bg-white text-blue-600 hover:bg-gray-100 font-bold py-4 px-8 text-lg rounded-full shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-300"
+            >
+              Descobre agora o teu tipo de líder
+              <Heart className="ml-2 w-5 h-5" />
+            </Button>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  // Quiz Result
+  if (showResult) {
+    const profile = profiles[calculateProfile()]
+    
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4">
+        <div className="max-w-4xl mx-auto">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
+              Que tipo de líder és?
+            </h1>
+            <div className="flex items-center justify-center gap-2 text-green-600">
+              <CheckCircle className="w-6 h-6" />
+              <span className="text-lg font-medium">Quiz Completo!</span>
+            </div>
+          </div>
+
+          {showPaywall && !isPaid ? (
+            <Card className="max-w-2xl mx-auto">
+              <CardContent className="p-8 text-center">
+                <div className="mb-6">
+                  <div className={`w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-r ${profile.color} flex items-center justify-center text-white`}>
+                    <Lock className="w-10 h-10" />
+                  </div>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                    O teu relatório personalizado está pronto!
+                  </h2>
+                  <p className="text-gray-600 mb-6">
+                    Descobrimos o teu perfil de liderança único com insights personalizados, 
+                    pontos fortes, áreas de melhoria e dicas práticas para te tornares um líder ainda melhor.
+                  </p>
+                </div>
+
+                <div className="bg-gradient-to-r from-red-50 to-orange-50 p-6 rounded-lg mb-6">
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <span className="text-2xl">🔥</span>
+                    <span className="text-lg font-bold text-red-600">Promoção Limitada</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-4">
+                    <span className="text-2xl text-gray-400 line-through">10€</span>
+                    <span className="text-4xl font-bold text-green-600">1€</span>
+                  </div>
+                  <p className="text-sm text-gray-600 mt-2">Poupa 90% hoje!</p>
+                </div>
+
+                {/* PayPal Button Container */}
+                <div className="mb-4">
+                  {isLoading ? (
+                    <div className="flex items-center justify-center gap-2 py-4">
+                      <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                      <span className="text-blue-600 font-medium">Processando pagamento...</span>
+                    </div>
+                  ) : (
+                    <div id="paypal-button-container" className="w-full"></div>
+                  )}
+                </div>
+
+                <p className="text-xs text-gray-500 mt-4">
+                  Pagamento seguro via PayPal • Acesso imediato • Garantia de satisfação
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-8">
+              {/* Resultado Principal */}
+              <Card className="max-w-4xl mx-auto">
+                <CardHeader className="text-center pb-4">
+                  <div className={`w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-r ${profile.color} flex items-center justify-center text-white`}>
+                    {profile.icon}
+                  </div>
+                  <CardTitle className="text-3xl md:text-4xl font-bold text-gray-900">
+                    {profile.name}
+                  </CardTitle>
+                  <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+                    {profile.description}
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-8">
+                  {/* Pontos Fortes */}
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <span className="text-green-500">✨</span>
+                      Os teus pontos fortes
+                    </h3>
+                    <div className="grid md:grid-cols-2 gap-3">
+                      {profile.strengths.map((strength, index) => (
+                        <div key={index} className="flex items-start gap-3 p-3 bg-green-50 rounded-lg">
+                          <CheckCircle className="w-5 h-5 text-green-500 mt-0.5 flex-shrink-0" />
+                          <span className="text-gray-700">{strength}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Estilo de Comunicação */}
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <span className="text-blue-500">💬</span>
+                      O teu estilo de comunicação
+                    </h3>
+                    <div className="p-4 bg-blue-50 rounded-lg">
+                      <p className="text-gray-700">{profile.communicationStyle}</p>
+                    </div>
+                  </div>
+
+                  {/* Áreas de Melhoria */}
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <span className="text-orange-500">🎯</span>
+                      Áreas para desenvolver
+                    </h3>
+                    <div className="grid md:grid-cols-2 gap-3">
+                      {profile.improvements.map((improvement, index) => (
+                        <div key={index} className="flex items-start gap-3 p-3 bg-orange-50 rounded-lg">
+                          <Target className="w-5 h-5 text-orange-500 mt-0.5 flex-shrink-0" />
+                          <span className="text-gray-700">{improvement}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Dicas Práticas */}
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <span className="text-purple-500">💡</span>
+                      Dicas práticas para melhorar
+                    </h3>
+                    <div className="space-y-3">
+                      {profile.practicalTips.map((tip, index) => (
+                        <div key={index} className="flex items-start gap-3 p-4 bg-purple-50 rounded-lg">
+                          <div className="w-6 h-6 bg-purple-500 text-white rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0">
+                            {index + 1}
+                          </div>
+                          <span className="text-gray-700">{tip}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Botão de Partilha */}
+              <div className="text-center">
+                <Button 
+                  onClick={shareResult}
+                  className={`bg-gradient-to-r ${profile.color} hover:opacity-90 text-white font-bold py-3 px-8 text-lg`}
+                >
+                  <Share2 className="w-5 h-5 mr-2" />
+                  Partilhar o meu perfil
+                </Button>
+                <p className="text-sm text-gray-500 mt-2">
+                  Mostra aos teus amigos que tipo de líder és!
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Quiz Questions
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
+            Que tipo de líder és?
+          </h1>
+          <p className="text-lg text-gray-600 mb-6">
+            Descobre o teu perfil de liderança único em apenas 20 perguntas
+          </p>
+          
+          {/* Progress Bar */}
+          <div className="max-w-md mx-auto mb-4">
+            <div className="flex justify-between text-sm text-gray-600 mb-2">
+              <span>Pergunta {currentQuestion + 1} de {questions.length}</span>
+              <span>{Math.round(progress)}%</span>
+            </div>
+            <Progress value={progress} className="h-3" />
+          </div>
+
+          {/* Motivational Message */}
+          {motivationalMessage && (
+            <div className="bg-gradient-to-r from-green-100 to-blue-100 p-4 rounded-lg max-w-md mx-auto">
+              <p className="text-green-700 font-medium">{motivationalMessage}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Question Card */}
+        <Card className="max-w-3xl mx-auto">
+          <CardHeader>
+            <CardTitle className="text-xl md:text-2xl text-center text-gray-900">
+              {questions[currentQuestion].text}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {questions[currentQuestion].options.map((option, index) => (
+                <Button
+                  key={index}
+                  variant="outline"
+                  className="w-full p-6 text-left justify-start hover:bg-blue-50 hover:border-blue-300 transition-all duration-200 text-wrap h-auto"
+                  onClick={() => handleAnswer(index)}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full border-2 border-gray-300 flex items-center justify-center text-sm font-bold">
+                      {String.fromCharCode(65 + index)}
+                    </div>
+                    <span className="text-gray-700">{option.text}</span>
+                  </div>
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Footer */}
+        <div className="text-center mt-8">
+          <p className="text-sm text-gray-500">
+            As tuas respostas são confidenciais e usadas apenas para calcular o teu perfil
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
